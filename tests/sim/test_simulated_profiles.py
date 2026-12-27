@@ -3,7 +3,7 @@
 Each profile in tests/fixtures/profiles plays 20 matches (200 answers) on
 the preliminary question set (tests/fixtures/questions), five times with
 different seeds, through the code behind POST /matches/{id}/complete. The
-assertions use the engine's LATEST diagnosis run over the full history:
+assertions use the engine's LATEST diagnosis run, which reads the last 100 answers:
 
   true positives   each expected diagnosis fires in most of the 5 runs
   true negatives   no other diagnosis fires in most of the 5 runs - except

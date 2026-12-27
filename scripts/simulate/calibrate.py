@@ -53,7 +53,7 @@ def run_profile(client, profile, tags, matches, seed, prefix='sim'):
     history = client.get(f'/students/{sid}/diagnoses/history', params={'window': 1})
     latest = (history.get('history') or [{}])[-1]
     priors = client.get(f'/students/{sid}/priors').get('priors') or {}
-    #diagnoses is the latest run over the full history; the student's
+    #diagnoses is the latest run (last 100 answers); the student's
     #stored set only ever grows (see docs/test_profiles.md), kept apart
     return {'student_id': sid, 'logs': logs, 'state': state,
             'deltas': latest.get('deltas') or {}, 'priors': priors,
