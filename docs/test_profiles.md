@@ -87,7 +87,7 @@ Every answer starts from the BKT emission for the student's latent mastery m of 
 
 ## What the tests assert (`tests/sim/test_simulated_profiles.py`)
 
-Each profile plays 20 matches (200 answers), 5 times with seeds 0-4, through `LearningAnalytics._complete_player`, the code behind `POST /matches/{id}/complete`. Selection is left out, so the diagnosis sees an unfiltered random mix. The behavioral diagnosis runs from the 10th match on (100 answers), then every match; the assertions use the latest run:
+Each profile plays 20 matches (200 answers), 5 times with seeds 0-4, through `LearningAnalytics._complete_player`, the code behind `POST /matches/{id}/complete`. Selection is left out, so the diagnosis sees an unfiltered random mix. The behavioral diagnosis runs from the 10th match on (100 answers), then every match, over the latest 100 answers; the assertions use the latest run (the calibration rates above were measured before the 100-answer window, on the full history):
 
 - **True positives:** every expected diagnosis fires in at least 3 of 5 runs.
 - **True negatives:** no other diagnosis fires in 3 or more of the 5 runs. Diagnoses the profile lists in `engine_also_flags` are exempt, each with its reason.

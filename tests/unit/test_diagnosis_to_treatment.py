@@ -4,6 +4,7 @@ severity bands can't drift apart again."""
 import pytest
 
 from services.Data_service import Data_Service
+from services.Interfaces import SigletonMeta
 from services.Treatment_service import Treatment_Service
 from services.behavioral_diagnosis.behavioral_diagnosis import DEFAULT_PARAMETERS
 from services.behavioral_diagnosis.behavioral_diagnosis_engine import (
@@ -77,3 +78,38 @@ def test_every_diagnosed_delta_scores_some_severity(diagnosis_id):
     far_inside = cutoff - 3 * row['std']   # every CI rule diagnoses below the cutoff
     assert band_for(diagnosis_id, far_inside, row) == 'severe'
     assert band_for(diagnosis_id, cutoff + row['std'], row) == BAND_MILD
+
+
+#--- rolling window: the latest 100 answers -----------------------------------
+
+FADING = [1 if i % 10 >= 7 else 0 for i in range(100)]   # attention_span
+STEADY = [0] * 100
+
+
+def test_old_behavior_ages_out_of_the_diagnosis():
+    """Every run used to read the whole history, so a habit the student had
+    dropped 100 answers ago still counted."""
+    result = behavioral_diagnosis_engine(
+        _student_with_responses(FADING + STEADY)).diagnose_student('S1')
+    assert 'attention_span' not in result['diagnoses']
+
+
+def test_new_behavior_is_not_diluted_by_old_answers():
+    recent_only = behavioral_diagnosis_engine(
+        _student_with_responses(FADING)).diagnose_student('S1')
+    SigletonMeta._instances.clear()   # Data_Service is a singleton: start a new store
+    with_history = behavioral_diagnosis_engine(
+        _student_with_responses(STEADY * 3 + FADING)).diagnose_student('S1')
+    assert 'attention_span' in with_history['diagnoses']
+    assert with_history['attention'] == pytest.approx(recent_only['attention'])
+
+
+@pytest.mark.parametrize('answered, used', [(40, 40), (100, 100), (137, 100)])
+def test_a_run_reads_at_most_the_latest_100_answers(answered, used):
+    ds = _student_with_responses([0] * answered)
+    engine = behavioral_diagnosis_engine(ds)
+    seen = []
+    build = engine.build_dataframe
+    engine.build_dataframe = lambda responses: (seen.extend(responses), build(responses))[1]
+    engine.diagnose_student('S1', force=True)
+    assert [r[2] for r in seen] == [f'q{i}' for i in range(answered - used, answered)]

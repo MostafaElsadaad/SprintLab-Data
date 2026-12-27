@@ -64,7 +64,9 @@ the legacy `Publisher`/`Subscriber` ABCs, but `LearningAnalytics` calls
    - first diagnosis requires **100 total responses**;
    - re-diagnosis requires **10 responses since the last stored diagnosis
      timestamp**;
-   - `force=True` bypasses both gates.
+   - `force=True` bypasses both gates;
+   - each run reads only the latest **100 responses** (10 matches), so older
+     behavior ages out.
 5. When a diagnosis runs, Treatment_Service sets (first time) or updates
    (later) the flat treatment rows.
 6. If the student already had diagnoses, `Match_Service.update(...)` absorbs

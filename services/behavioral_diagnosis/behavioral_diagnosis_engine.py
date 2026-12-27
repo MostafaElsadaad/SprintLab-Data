@@ -15,6 +15,9 @@ log=get_logger('behavioral_diagnosis_engine')
 class behavioral_diagnosis_engine:
     FIRST_DIAGNOSIS_RESPONSES = 100
     REDIAGNOSIS_RESPONSE_WINDOW = 10
+    # every metric is computed over the student's latest answers only
+    # (10 matches of 10), so an old habit ages out once behavior changes
+    DIAGNOSIS_RESPONSES = 100
 
     def __init__(self, data_service=None)->None:
         self.data_service = data_service
@@ -49,7 +52,7 @@ class behavioral_diagnosis_engine:
                      if self.data_service else 0)
             return None
         log.info("diagnose_student | running behavioral diagnosis for %s",student_id)
-        responses = self.data_service.get_responses(student_id)
+        responses = self.data_service.get_responses(student_id)[-self.DIAGNOSIS_RESPONSES:]
         if not responses:
             return None
 
