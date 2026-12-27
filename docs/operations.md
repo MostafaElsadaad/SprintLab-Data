@@ -58,7 +58,9 @@ lets the system run on mastery alone until they are tagged.
 mode, a question whose derived values are `None` is still served and answered:
 the bandit and match ordering use the median known difficulty of the same set
 of questions (0.5 if none is known), and BKT uses the pipeline's defaults
-p_t 0.017, p_s 0.1, p_g 0.3. The stored question is not changed.
+p_t 0.017, p_s 0.1, p_g 0.3. In the `bkt` and `bkt_language` modes the bandit
+ranks on p_s instead of difficulty, and fills a missing p_s with the median too.
+The stored question is not changed.
 
 ## Atlas question catalog
 

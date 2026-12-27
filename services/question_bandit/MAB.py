@@ -1,4 +1,5 @@
 #reward = (1 - mean(priors_for_skills)) * q_difficulty * q_learning
+#q_difficulty and q_learning are defined in context.py
 from __future__ import annotations
 import math
 import numpy as np

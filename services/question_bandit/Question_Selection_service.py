@@ -194,6 +194,7 @@ class Question_Selection_Service:
             'difficulty_level': self._treat_difficulty,
             'language_level': self._treat_language,
             'cognitive_load': self._treat_working_memory,
+            'time_pressure_index': self._treat_processing_speed,
             'theoretical_time': self._treat_processing_speed,
             'time_allowed': self._treat_processing_speed,
             'logical_steps': self._treat_processing_speed,

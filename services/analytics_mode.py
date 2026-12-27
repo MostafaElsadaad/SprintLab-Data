@@ -37,6 +37,7 @@ MODES: dict[str, frozenset] = {
     'bkt': frozenset(),
 }
 DEFAULT_MODE = 'full'
+BKT_ONLY_MODES = frozenset({'bkt_language', 'bkt'})
 
 # diagnosis name -> its flag in behavioral_diagnosis.diagnosis()'s result
 DIAG_FLAGS = {
@@ -54,6 +55,12 @@ def analytics_mode(env=None) -> str:
     if mode not in MODES:
         raise ValueError(f"ANALYTICS_MODE must be one of {sorted(MODES)}, got '{mode}'")
     return mode
+
+
+def bkt_only(env=None) -> bool:
+    """True in the modes that run on questions without author tags
+    (bkt, bkt_language), where difficulty is not set yet."""
+    return analytics_mode(env) in BKT_ONLY_MODES
 
 
 def enabled_diagnoses(env=None) -> frozenset:

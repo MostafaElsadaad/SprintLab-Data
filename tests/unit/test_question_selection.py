@@ -234,3 +234,91 @@ def test_candidates_skip_questions_without_options():
     ds.get_student('S1').upsert_treatment('KC-1', 'bloom_taxonomy_level', 'in', ['Create'])
     assert all(qid.startswith('real') for qid in service.get_candidate_questions('S1'))
     assert set(service.get_optimal_set('S1')['q_id']) <= {f'real{i}' for i in range(6)}
+
+
+#--- processing-speed treatment reaches the query -----------------------------
+
+@pytest.mark.parametrize('cap', [2, 3, 4])
+def test_processing_speed_treatment_caps_time_pressure(cap):
+    """The time_pressure_index row had no builder: it was logged and dropped,
+    so these students got questions of any time pressure."""
+    from services.Data_service import Data_Service
+    from services.storage.memory import InMemoryRepository
+    ds = Data_Service(repository=InMemoryRepository())
+    ds.add_student('S1')
+    for level in range(1, 6):
+        ds.add_question(q_id=f'tp{level}', skill_cluster_id='KC-1',
+                        attrs={'time_pressure_index': level}, options=_options(f'tp{level}'))
+    ds.add_diagnosis('S1', ['processing_speed'], deltas={}, timestamp='t1')
+    ds.create_treatment('S1', 'processing_speed', 'time_pressure_index', '<=', cap)
+    candidates = Question_Selection_Service(ContextualBandit(), ds).get_candidate_questions('S1')
+    assert sorted(candidates) == [f'tp{level}' for level in range(1, cap + 1)]
+
+
+def test_every_plan_attribute_is_queryable_or_ordering_only():
+    """A treatment the plan can write must be used by selection or ordering."""
+    from services.Treatment_service import Treatment_Service
+    from services.treatment_bands import TREATMENT_ATTRIBUTES
+    from services.treatment_schema import NON_QUERY_TREATMENT_ATTRIBUTES
+    written = set(TREATMENT_ATTRIBUTES.values()) | {
+        attr for rows in Treatment_Service().initial_treatment_map.values() for attr, _, _ in rows}
+    builders = Question_Selection_Service(ContextualBandit())._query_treatments()
+    assert written <= set(builders) | NON_QUERY_TREATMENT_ATTRIBUTES
+
+
+#--- bandit context: learn rate, and p_s in the BKT-only modes ----------------
+
+def _scored(questions):
+    from services.question_bandit.context import build_question_context
+    bandit = ContextualBandit()
+    return {row.q_id: bandit.reward([0.5], row.difficulty, row.learning)
+            for row in build_question_context(questions).itertuples()}
+
+
+def _q(q_id, **attrs):
+    from services.Entities import Question
+    return Question(q_id=q_id, skill_cluster_id='KC-1', attrs=attrs)
+
+
+def test_score_uses_the_learn_rate_not_the_guess_probability():
+    base = {'difficulty_level': 0.6, 'p_s': 0.05}
+    scores = _scored([_q('hard_to_guess', p_g=0.05, p_t=0.017, **base),
+                      _q('easy_to_guess', p_g=0.30, p_t=0.017, **base),
+                      _q('teaches_more', p_g=0.05, p_t=0.034, **base)])
+    assert scores['easy_to_guess'] == pytest.approx(scores['hard_to_guess'])
+    assert scores['teaches_more'] == pytest.approx(2 * scores['hard_to_guess'])
+
+
+@pytest.mark.parametrize('mode', ['bkt', 'bkt_language'])
+def test_bkt_only_modes_rank_on_p_s_not_difficulty(monkeypatch, mode):
+    monkeypatch.setenv('ANALYTICS_MODE', mode)
+    scores = _scored([_q('low', difficulty_level=0.0, p_s=0.02, p_t=0.017),
+                      _q('high', difficulty_level=0.0, p_s=0.08, p_t=0.017),
+                      _q('tagged', difficulty_level=5.0, p_s=0.02, p_t=0.017)])
+    assert scores['high'] == pytest.approx(4 * scores['low'])
+    assert scores['tagged'] == pytest.approx(scores['low'])
+    assert scores['low'] > 0
+
+
+def test_full_mode_still_ranks_on_difficulty():
+    scores = _scored([_q('easy', difficulty_level=0.2, p_s=0.09, p_t=0.017),
+                      _q('hard', difficulty_level=0.8, p_s=0.01, p_t=0.017)])
+    assert scores['hard'] == pytest.approx(4 * scores['easy'])
+
+
+def test_missing_p_s_is_the_median_not_the_top_of_the_range(monkeypatch):
+    monkeypatch.setenv('ANALYTICS_MODE', 'bkt')
+    unknown = _q('unknown')
+    unknown.attrs.p_s = unknown.attrs.p_t = None
+    scores = _scored([_q('a', p_s=0.02, p_t=0.017), _q('b', p_s=0.04, p_t=0.017),
+                      _q('c', p_s=0.08, p_t=0.017), unknown])
+    assert scores['unknown'] == pytest.approx(scores['b'])
+
+
+@pytest.mark.parametrize('mode', ['full', 'bkt'])
+def test_scores_spread_over_the_bandit_context_buckets(monkeypatch, mode):
+    """Raw p_t / p_s products all round to the same 0.01-wide bucket."""
+    monkeypatch.setenv('ANALYTICS_MODE', mode)
+    scores = _scored([_q(f'q{i}', difficulty_level=i / 10, p_s=i / 100, p_t=0.017)
+                      for i in range(1, 10)])
+    assert len({round(s, 2) for s in scores.values()}) == 9

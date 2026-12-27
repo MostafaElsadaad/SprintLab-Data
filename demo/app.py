@@ -92,14 +92,10 @@ def _question_payload(rt) -> dict | None:
         if not candidates:
             return None
         student = data.get_student(DEMO_STUDENT)
-        import pandas as pd
-        from server.reprocessing import _skill_ids  # noqa: F401  (context only)
-        contexts = pd.DataFrame([
-            {'q_id': q.id, 'skill_ids': q.skill_ids or [],
-             'difficulty': q.difficulty_level, 'learning': q.p_g or 0.1}
-            for q in candidates])
+        from services.question_bandit.context import build_question_context
         scores = rt['selection'].Bandit.select(
-            {'id': DEMO_STUDENT, 'priors': student.get_priors()}, contexts)
+            {'id': DEMO_STUDENT, 'priors': student.get_priors()},
+            build_question_context(candidates))
         order = scores['q_id'].tolist()
         by_id = {q.id: q for q in candidates}
         fresh = [{'q': by_id[qid]} for qid in order if qid in by_id]

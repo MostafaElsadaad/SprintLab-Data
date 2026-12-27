@@ -122,7 +122,11 @@ without writing synthetic student state.
 2. `Data_service.query()` ANDs them (topic = skill-cluster filter;
    operators `== != > >= < <= in`; aliases resolve; unknown attributes raise).
 3. `ContextualBandit.select` scores `(1 − mean(priors_on_skills)) × difficulty
-   × p_g`, samples with a confidence bonus over observed rewards, returns top-N
+   × learn rate`, where the learn rate is `p_t / 0.017` (1.0 = the pipeline's
+   fixed p_t). In the `bkt` and `bkt_language` modes difficulty is not tagged
+   yet, so `p_s / 0.1` takes its place. The divisions only rescale (the ranking
+   is that of the raw p_t and p_s): raw values are so small that every score
+   falls into a few 0.01-wide context buckets. The bandit then samples with a confidence bonus over observed rewards, returns top-N
    (10). `update()` absorbs observed rewards per context bucket; the global
    count/mean/M2 statistics are persisted in `BanditContextStats` and reloaded
    into the bandit when the selection service is constructed.
