@@ -16,6 +16,10 @@ from math import ceil
 
 log=get_logger('knowledge_tracing_engine')
 
+# When several gap types pass for a skill, the first in this order is recorded
+# (Master Framework), however many wrong answers each type has.
+GAP_PRECEDENCE = ("Gap_Absence", "Gap_Prior", "Gap_Misconception", "Gap_Concept")
+
 
 class knowledge_tracing_engine:
     def __init__(self,data_service=None,calibration_window:int=10)->None:
@@ -162,6 +166,7 @@ class knowledge_tracing_engine:
             get the number of questions total for the skill cluster solved/total
             if an atag is in the errors more than  2*(1+solved/total) rounded up and the diagnosis conditions above are true
             insert a record into content gaps with skill cluster id and content_gap_type
+            when several gap types pass, GAP_PRECEDENCE decides, not the number of atags
 
         """
         priors = self._get_priors(student_id)
@@ -255,13 +260,12 @@ class knowledge_tracing_engine:
                 "Gap_Concept": concept_gap,
                 "Gap_Misconception": True,
             }
-            candidates = [
-                (count, gap_type)
-                for gap_type, count in Counter(stats["error_atags"]).items()
-                if count > threshold and condition_by_gap.get(gap_type, False)
-            ]
-            if candidates:
-                _, gap_type = max(candidates)
+            atag_counts = Counter(stats["error_atags"])
+            gap_type = next(
+                (gap for gap in GAP_PRECEDENCE
+                 if atag_counts[gap] > threshold and condition_by_gap[gap]),
+                None)
+            if gap_type:
                 content_gap_types[skill_id] = gap_type
 
         self.data_service.update_content_gaps(student_id, content_gap_types)

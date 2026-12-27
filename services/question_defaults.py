@@ -2,7 +2,7 @@
 
 Questions that skipped the processing pipeline (e.g. Atlas catalog imports
 waiting for enrichment) carry None for difficulty_level and the BKT
-parameters. The bandit multiplied by difficulty and p_g (TypeError) and BKT
+parameters. The bandit multiplied by them (TypeError) and BKT
 by p_g/p_s/p_t. These helpers substitute neutral values at the point of use;
 the stored question is never changed.
 
@@ -12,6 +12,10 @@ the stored question is never changed.
   difficulty the median of the known difficulties in the same set of
              questions (the candidates being ranked, or the match being
              ordered), or 0.5 when none is known
+
+When the bandit uses p_s in place of difficulty (question_bandit/context.py),
+a missing p_s is filled the same way as a missing difficulty: 0.1 is the top of
+the p_s range, so the BKT default would rank unknown questions first.
 """
 from __future__ import annotations
 
@@ -43,17 +47,19 @@ def bkt_params(question) -> tuple[float, float, float]:
             _or(getattr(question, 'p_t', None), DEFAULT_P_T))
 
 
-def p_g(question) -> float:
-    return _or(getattr(question, 'p_g', None), DEFAULT_P_G)
-
-
-def fill_difficulties(values) -> list[float]:
-    """Replace missing difficulties with the median of the known ones."""
+def fill_with_median(values, default: float) -> list[float]:
+    """Replace missing values with the median of the known ones (``default``
+    when none is known)."""
     values = list(values)
     present = sorted(float(v) for v in values if known(v))
     if present:
         mid = len(present) // 2
         median = present[mid] if len(present) % 2 else (present[mid - 1] + present[mid]) / 2
     else:
-        median = DEFAULT_DIFFICULTY
+        median = default
     return [float(v) if known(v) else median for v in values]
+
+
+def fill_difficulties(values) -> list[float]:
+    """Replace missing difficulties with the median of the known ones."""
+    return fill_with_median(values, DEFAULT_DIFFICULTY)
